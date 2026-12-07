@@ -1,0 +1,94 @@
+We need to update our existing JAAM n8n Source Collector to retrieve six months of GA4 and AWS cost data for AI-assisted monthly reports.
+
+
+First inspect the actual workflows and node configurations available on this server. Do not assume older exports match the live instance. If you cannot inspect them, ask me to export the current Orchestrator and Source Collector workflows.
+
+
+Give me the exact modifications, node by node, including complete replacement Code-node JavaScript and HTTP request expressions/bodies. Do not modify or publish the live workflows until I approve the proposed changes.
+
+
+CURRENT ARCHITECTURE
+
+
+JAAM backend calls the n8n Orchestrator through an authenticated webhook.Workflow 1 coordinates collection and persistence.Workflow 2 dispatches sources such as jaam, ga4, and aws_cost, and handles collection/persistence operations.The collectors query external services; JAAM does not query GA4 or AWS directly.JAAM stores report-scoped source snapshots.Anthropic will run in JAAM to draft/revise structured content.A reusable PDF renderer creates the PDF, stored in Google Drive.Google Docs is being removed from the new generation path.PDF revisions reuse saved evidence; they must not trigger source collection again.
+
+ENVIRONMENT
+
+
+Windows server; n8n runs through plain Docker commands, not Compose.Existing AWS Roles Anywhere helper provides automatically refreshed temporary credentials.AWS collection uses the existing Assume Role credential.Customer role ARN and external ID are dynamic expressions derived from the current project's approved configuration.GA4 uses the existing Google service-account credential.Preserve all credentials, dynamic project selection, company isolation, and existing webhook authentication.Never print/export private keys, access tokens, session credentials, OAuth secrets, or webhook secrets.Do not change Docker, IAM policies, schedules, EventBridge, or the public webhook for this task.
+
+GOAL
+
+
+For a report month, collect that month plus its five preceding calendar months.
+
+
+Example:
+Reporting month: 2026-11
+First month: 2026-06
+Last month: 2026-11
+
+
+Preserve each month separately. Do not return only one six-month total.
+
+
+AWS COST COLLECTION
+
+
+Calculate:   Start = first day of the earliest month.
+   End = first day after the reporting month, exclusive.
+   Example: Start 2026-06-01, End 2026-12-01.
+2. Use Cost Explorer GetCostAndUsage:
+   Granularity: MONTHLY
+   Metric: UnblendedCost
+3. Preserve the existing AWS signing and dynamic role/external-ID configuration.
+4. Normalize each returned ResultsByTime entry into a separate month containing:
+MonthPeriod startPeriod end exclusiveAmount as a decimal stringCurrencyCost basisEstimated flag5. Preserve the project's connection reference, project ID, AWS account ID, and account_total scope.
+6. Handle NextPageToken if returned, or fail clearly rather than silently accepting incomplete results.
+7. Do not sum different currencies.
+8. Account totals repeated for projects sharing the same account must not be presented as independent costs.
+
+
+GA4 COLLECTION
+
+
+Query the same six calendar months.Retrieve calendar-month metrics with yearMonth, or use explicit per-month queries if the existing node arrangement makes that safer.Preserve the existing reporting-month metrics and their definitions. Inspect whether "users" currently maps to totalUsers or activeUsers; do not silently change it.Return each month separately with the appropriate metrics:UsersSessionsPage views5. Do not obtain monthly users by adding daily unique-user counts.
+6. Keep top pages and traffic-source breakdowns scoped to the reporting month unless there is a specific need to change that.
+7. Preserve the dynamic GA4 property ID per project.
+8. Handle pagination, quota/access failures, and partial results explicitly.
+
+
+MISSING-DATA RULES
+
+
+A valid measured zero is zero.A missing, failed, or inaccessible month must not become zero.Use the actual available history even when fewer than six months exist.Do not claim that absent GA4 rows prove the property did not exist.Keep partial-data warnings and source failures distinct from successful measurements.If the current reporting month fails but historical months succeed, do not mark current-month collection as fully successful.Preserve the existing required/optional source behavior and test_only protections.
+
+DATA CONTRACT
+
+
+Inspect the existing CollectorResult, project_results, current metrics, and persistence payloads.
+
+
+Propose a backward-compatible extension, preferably adding a monthly_history array to each project result while retaining the current reporting-month metrics.
+
+
+Show a complete synthetic example for both GA4 and AWS, covering:
+Six available monthsFewer available monthsA genuine zeroA missing or failed month
+
+Do not assume JAAM's current endpoints already accept monthly_history. The local JAAM prototype currently formats current-period evidence only; it no longer reads previous reports to fabricate historical coverage.
+
+
+For any persistence change, provide the exact contract that must be implemented in JAAM's serializers, validation/storage services, and evidence formatter. Do not activate persistence changes against production until matching backend support is deployed.
+
+
+IMPORTANT IMPLEMENTATION RULES
+
+
+Work from the actual node names.List every connection to add, remove, or retain.Avoid referencing nodes that do not exist.Preserve item pairing for multiple projects and multiple sources.Validate run IDs, project/property/account associations, dates, duplicate months, and scope.Keep date calculations safe across December/January and leap years.Use the existing code style and failure-result format.Keep Workflow 1 generic; change it only if inspection proves a small compatibility change is necessary.Do not add an AI Agent node. AI drafting and PDF revisions will be handled by JAAM.Do not call a six-month live API query just to inspect configuration.
+
+DELIVERABLES
+
+
+A short explanation of the current source branches.A list of nodes needing changes and why.Complete copy-paste replacements for each affected Code node.Exact HTTP node settings and request bodies/expressions.Exact connection changes.Proposed GA4/AWS monthly_history payloads.A backend handoff describing the matching JAAM changes.An offline test plan, followed by one controlled live collection test after approval.
+
+Start by inspecting and describing the proposed changes. Do not publish workflows, run a full report, send client emails, or change production data.
